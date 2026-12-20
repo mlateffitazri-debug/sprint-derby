@@ -194,7 +194,7 @@ let won=21,coins=45,wS=21,cS=45,raceNo=12,stake=1;
 const STAKES=[1,2,5,10];
 function cycleStake(d){if(state!=='idle')return;let i=STAKES.indexOf(stake);if(i<0)i=0;
   for(let n=0;n<4;n++){i=mod(i+d,4);if(STAKES[i]<=Math.max(coins,1))break}stake=STAKES[i];sfx.blip(420+stake*40)}
-let state='idle',stT=0,trace=0,scr=0,flash=0,finOrder=[],lastWin=0,winKey='',allFinAt=-1;
+let state='splash',stT=0,trace=0,scr=0,flash=0,finOrder=[],lastWin=0,winKey='',allFinAt=-1;
 function startRace(){if(state==='idle'){if(coins<1){coins=50;cS=50}
   stake=Math.min(stake,coins);state='count';stT=0;coins-=stake;cdLast=-1;sfx.coin()}}
 
@@ -364,13 +364,15 @@ const sfx={
     else{[392,370,349,330].forEach((f,i)=>tone(f,t+.15+i*.2,.22,'sawtooth',.07,null,f*.94))}}
 };
 
+function startGame(){state='idle';stT=0;sfx.coin()}
 /* ---------- input ---------- */
-addEventListener('keydown',e=>{initAudio();if(e.code==='KeyM')toggleMute();if(e.code==='Space'||e.code==='Enter'){e.preventDefault();startRace()}
+addEventListener('keydown',e=>{initAudio();if(state==='splash'){e.preventDefault();startGame();return}if(e.code==='KeyM')toggleMute();if(e.code==='Space'||e.code==='Enter'){e.preventDefault();startRace()}
   if(e.code==='ArrowUp'||e.code==='ArrowRight'){e.preventDefault();cycleStake(1)}
   if(e.code==='ArrowDown'||e.code==='ArrowLeft'){e.preventDefault();cycleStake(-1)}});
 cv.addEventListener('pointerdown',e=>{
   const rc=cv.getBoundingClientRect(),x=(e.clientX-rc.left)*W/rc.width,y=(e.clientY-rc.top)*H/rc.height;
   initAudio();
+  if(state==='splash'){startGame();return}
   if(x>=8&&x<=150&&y>=32&&y<=50){toggleMute();return}
   if(state==='idle'){
     if(x>=180&&x<=430&&y>=PT+286&&y<=PT+330){cycleStake(1);return}
@@ -412,6 +414,15 @@ function hud(t){
     if(ok&&Math.floor(t*5)%2){T('WIN +'+lastWin,(W-TW('WIN +'+lastWin,3,18))/2|0,166,['#9affb0','#10b030'],3,3,18,true)}
   }
 }
+function splash(t){
+  g.fillStyle='rgba(0,0,12,.78)';g.fillRect(0,0,W,H);
+  T('SPRINT',(W-TW('SPRINT',6,36))/2|0,250,['#ffffff','#7fa0ff'],6,6,36,true);
+  T('DERBY',(W-TW('DERBY',6,36))/2|0,300,['#fff890','#f06020'],6,6,36,true);
+  T('32-BIT ARCADE',(W-TW('32-BIT ARCADE',2,14))/2|0,362,['#ff80ff','#e020e0'],2,2,14,true);
+  if(Math.floor(t*2)%2===0)T('TAP TO START',(W-TW('TAP TO START',3,20))/2|0,440,'#fff',3,3,20,true);
+  T('TURN UP YOUR VOLUME',(W-TW('TURN UP YOUR VOLUME',2,12))/2|0,500,['#80f0ff','#20b0e0'],2,2,12,true);
+  T('FOR AMUSEMENT ONLY',(W-TW('FOR AMUSEMENT ONLY',2,12))/2|0,590,'#aab',2,2,12);
+}
 function post(){
   g.fillStyle='rgba(0,0,0,.13)';for(let y=0;y<H;y+=2)g.fillRect(0,y,W,1);
   const gr=g.createRadialGradient(W/2,H/2,H*0.35,W/2,H/2,H*0.85);
@@ -435,6 +446,7 @@ function frame(ms){
   drawRunners(t);
   hud(t);
   panel(t);
+  if(state==='splash')splash(t);
   post();
   requestAnimationFrame(frame);
 }
