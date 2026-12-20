@@ -241,9 +241,9 @@ function panel(t){
       bevel(b.x,b.y,b.w,b.h,'#182a90','#0a1250','#5a78f0','#10187c');
       if(win&&Math.floor(t*6)%2){bevel(b.x,b.y,b.w,b.h,'#20c040','#0a6020','#a0ffb0','#044010')}
       else if(sel&&(Math.floor(t*3)%2===0||state!=='idle')){R(b.x-1,b.y-1,b.w+2,2,'#ffd020');R(b.x-1,b.y+b.h-1,b.w+2,2,'#ffd020');R(b.x-1,b.y-1,2,b.h+2,'#ffd020');R(b.x+b.w-1,b.y-1,2,b.h+2,'#ffd020')}
-      const o=scr>0?shown[k]:odds[k];const s=oddsFmt(o);
-      const col=o<=10?['#fffab0','#ffc820']:o>=100?['#ffd0ff','#f060f0']:['#ffffff','#a8c4ff'];
-      T(s,b.x+b.w-4-TW(s,2,12),b.y+7,col,2,2,12,true);
+      const o=scr>0?shown[k]:odds[k];const s=oddsFmt(o*stake),ad=s.length>3?10:12;
+      const col=stake<1?['#5a6aa8','#3a4a88']:o<=10?['#fffab0','#ffc820']:o>=100?['#ffd0ff','#f060f0']:['#ffffff','#a8c4ff'];
+      T(s,b.x+b.w-4-TW(s,2,ad),b.y+7,col,2,2,ad,stake>0);
       T(scr>0?pick([1,2,3,4,5,6,7,8,9]):rank[k],b.x+3,b.y+3,'#ff4848',1,1,6);
     }
   }
@@ -252,6 +252,7 @@ function panel(t){
   bevel(12,by,426,44,'#101c70','#060c38','#5a78f0','#10187c');
   T('BET '+(bet||'--'),24,by+6,bet?['#fff890','#f8b818']:'#6a7ab0',2,2,12,true);
   T('STAKE '+stake,190,by+6,['#80f0ff','#20b0e0'],2,2,12,true);
+  T('X'+stake,292,by+6,stake?['#fff890','#f8b818']:'#6a7ab0',2,2,12,true);
   T('ODDS '+(ready?odds[bet]:'---'),24,by+25,'#fff',2,2,12,true);
   T('PAYS '+(ready&&stake?odds[bet]*stake:'---'),190,by+25,['#9affb0','#10b030'],2,2,12,true);
   // buttons: 1) pick bet  2) insert coin  3) start
@@ -337,10 +338,15 @@ function step(dt){
 /* ---------- sound (Web Audio chiptune, no files) ---------- */
 let AC=null,master=null,musicG=null,crowdG=null,noiseBuf=null,muted=false,nextT=0,mStep=0,cdLast=-1;
 // Background music: MP3 file (loops). The chiptune sequencer below is the fallback if the file can't play.
-const bgm=new Audio('audio/racing-william-tell-overture.mp3');bgm.loop=true;bgm.volume=.7;bgm.preload='auto';
+const bgm=new Audio('audio/racing-william-tell-overture.mp3');bgm.loop=false;bgm.volume=.7;bgm.preload='auto';
 let bgmBad=false;bgm.addEventListener('error',()=>{bgmBad=true});
 // Music belongs to the race round: starts from 0 when the round starts, fades out at the result, restarts next round.
-function playRoundMusic(){bgmFade=0;bgm.volume=.7;bgm.muted=muted;try{bgm.currentTime=0}catch(e){}
+// The song's ending is timed to land on the finish line: start it (duration - countdown - expected race time)
+// in, then nudge playbackRate during the race so it ends when the leader crosses the line.
+const RACE_EST=22;
+function seekToEnding(){const d=bgm.duration;if(!isFinite(d))return false;try{bgm.currentTime=Math.max(0,d-(3.1+RACE_EST))}catch(e){}return true}
+function playRoundMusic(){bgmFade=0;bgm.volume=.7;bgm.muted=muted;bgm.playbackRate=1;
+  if(!seekToEnding())bgm.addEventListener('loadedmetadata',()=>{if(state==='count'||(state==='race'&&stT<2))seekToEnding()},{once:true});
   bgm.play().catch(()=>{bgmBad=true});if(AC){nextT=AC.currentTime+.1;mStep=0}}
 function stopRoundMusic(){bgmFade=1}
 const mf=m=>440*Math.pow(2,(m-69)/12);
@@ -482,7 +488,7 @@ function post(){
 
 let last=0,lastTick=-1;
 function frame(ms){
-  const t=ms/1000,dt=Math.min(.05,t-last);last=t;
+  const t=ms/1000,dt=Math.min(.2,t-last);last=t;
   step(dt);
   const tick=Math.floor(t*30);
   if(tick!==lastTick){lastTick=tick;
@@ -492,7 +498,13 @@ function frame(ms){
     if(flash>0)flash=Math.max(0,flash-0.1);
   }
   if(AC&&crowdG)crowdG.gain.setTargetAtTime(muted?0:(state==='race'?.09:state==='finish'?(lastWin?.14:.07):.03),AC.currentTime,.25);
-  if(bgmFade){bgm.volume=Math.max(0,bgm.volume-dt*.6);if(bgm.volume<=.02){bgm.pause();try{bgm.currentTime=0}catch(e){}bgm.volume=.7;bgmFade=0}}
+  if(state==='race'&&!bgm.paused&&isFinite(bgm.duration)){
+    const lead=Math.max(...runners.map(r=>r.prog)),D=Math.max(0,RACE_LEN-lead);
+    const sp=Math.max(120,Math.max(...runners.map(r=>r.v)));
+    const Tr=Math.max(.5,D/sp),Sr=bgm.duration-bgm.currentTime;
+    bgm.playbackRate+=(clamp(Sr/Tr,.8,1.2)-bgm.playbackRate)*Math.min(1,dt*2);
+  }
+  if(bgmFade){bgm.volume=Math.max(0,bgm.volume-dt*.6);if(bgm.volume<=.02){bgm.pause();try{bgm.currentTime=0}catch(e){}bgm.volume=.7;bgm.playbackRate=1;bgmFade=0}}
   scene(cam,t);
   drawRunners(t);
   hud(t);

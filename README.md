@@ -24,7 +24,7 @@ Every round is interactive, nothing starts by itself:
 2. **Insert coin.** Tap **INSERT COIN** (or press `C`) once per coin, up to 10. **CLEAR** (`X`) refunds them.
 3. **START** (or `Space` / `Enter`). The race is random; odds only tilt it a little.
 
-You win **odds x coins** only if your pair matches the **exact** 1st-2nd finish. 3rd place does not count. After the result the music fades out and rewinds, and the next round starts from the beginning of the song. `M` or the SOUND box mutes. Browsers need one tap before audio can start.
+You win **odds x coins** only if your pair matches the **exact** 1st-2nd finish. 3rd place does not count. The board shows **odds x coins**, so every cell reads 0 until you pick a bet and insert coins. The song ends on the finish line and rewinds for the next round. `M` or the SOUND box mutes. Browsers need one tap before audio can start.
 
 ## Hacking
 
@@ -41,7 +41,7 @@ Everything lives in `index.html`:
 
 ## Audio
 
-Background music is `audio/racing-william-tell-overture.mp3`. It belongs to the race round: it starts from 0 when you press START and fades out at the result. Sound effects are synthesised with the Web Audio API, and a built-in chiptune loop is used as a fallback if the MP3 cannot play.
+Background music is `audio/racing-william-tell-overture.mp3`. It belongs to the race round: it starts near its ending when you press START and its playback rate is nudged during the race so the song ends exactly as the leader crosses the finish line, then it rewinds for the next round. Sound effects are synthesised with the Web Audio API, and a built-in chiptune loop is used as a fallback if the MP3 cannot play.
 
 > The MP3 is a third-party recording that is **not** covered by the MIT licence below. Rossini's composition is in the public domain, but the recording may carry its own rights. Replace it with your own or a freely licensed track before reusing this project.
 
