@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="c" width="450" height="800"></canvas>
-<p>BET = susunan tepat 1ST-2ND &nbsp;|&nbsp; KLIK petak = pilih BET &nbsp;|&nbsp; KLIK STAKE = tukar &nbsp;|&nbsp; SPACE = MULA &nbsp;|&nbsp; M = SOUND &nbsp;|&nbsp; FOR AMUSEMENT ONLY</p>
+<p>1) PILIH BET: petak 1ST-2ND &nbsp;2) INSERT COIN &nbsp;3) START &nbsp;|&nbsp; Kekunci: 1-6 pilih, C coin, X clear, SPACE start, M sound &nbsp;|&nbsp; FOR AMUSEMENT ONLY</p>
 <script>
 const W=450,H=800,PT=202;
 const cv=document.getElementById('c'),g=cv.getContext('2d');g.imageSmoothingEnabled=false;
@@ -121,7 +121,7 @@ function runner(r,x,fy,ph,run){
 const ADS=[['TURBO','#d02828','#fff'],['LUCKY 7','#1c3cc8','#ffe040'],['GOLD CUP','#101010','#f8c818'],
   ['SPRINT','#19a038','#fff'],['ARCADE','#8820b8','#fff'],['VINTAGE','#e87818','#101010']];
 const CROWD=['#e84040','#f0d040','#4080f0','#f0f0f0','#40c060','#f08020','#c040c0','#40d0d0'];
-const RACE_LEN=1800,START_X=100,FEET=j=>113+j*17;
+const RACE_LEN=3600,START_X=100,FEET=j=>113+j*17;
 function scene(cam,t){
   vg(0,0,W,40,'#241448','#d06848');
   // floodlights
@@ -167,7 +167,7 @@ function scene(cam,t){
 
 /* ---------- game logic ---------- */
 const pk=(a,b)=>a+'-'+b; // ordered: 1st place - 2nd place (exacta)
-let strength=[],pr=[],odds={},rank={},bet='1-3',fav=1,dark=1;
+let strength=[],pr=[],odds={},rank={},bet=null,fav=1,dark=1;
 function newField(){
   strength=RUN.map(()=>0.7+Math.random()*0.6);
   const p=strength.map(s=>Math.pow(s,2.2)),ps=p.reduce((a,b)=>a+b,0);pr=p.map(x=>x/ps);
@@ -177,7 +177,7 @@ function newField(){
     odds[pk(a,b)]=clamp(Math.round(0.78/q),2,999)}
   const keys=Object.keys(odds).sort((x,y)=>odds[x]-odds[y]);
   keys.forEach((k,i)=>rank[k]=i+1);
-  bet=keys[3+(Math.random()*10|0)];
+  bet=null; // the player picks the 1st-2nd pair each round
   fav=pr.indexOf(Math.max(...pr))+1;dark=pr.indexOf(Math.min(...pr))+1;
 }
 newField();
@@ -190,22 +190,37 @@ function setupRunners(){
 }
 setupRunners();
 let results=[['1-3',3],['3-4',80],['2-4',8],['1-4',10],['2-5',3]];
-let won=21,coins=45,wS=21,cS=45,raceNo=12,stake=1;
-const STAKES=[1,2,5,10];
-function cycleStake(d){if(state!=='idle')return;let i=STAKES.indexOf(stake);if(i<0)i=0;
-  for(let n=0;n<4;n++){i=mod(i+d,4);if(STAKES[i]<=Math.max(coins,1))break}stake=STAKES[i];sfx.blip(420+stake*40)}
+let won=21,coins=45,wS=21,cS=45,raceNo=12,stake=0,hintT=0,bgmFade=0;
+const MAXSTAKE=10;
+function insertCoin(){if(state!=='idle'||scr>0)return;
+  if(coins<1||stake>=MAXSTAKE){sfx.blip(180);return}
+  coins--;stake++;sfx.coin()}
+function clearStake(){if(state!=='idle'||stake<1)return;coins+=stake;stake=0;sfx.blip(300)}
+const canStart=()=>state==='idle'&&scr===0&&!!bet&&stake>0;
+let kbFirst=null;
 let state='splash',stT=0,trace=0,scr=0,flash=0,finOrder=[],lastWin=0,winKey='',allFinAt=-1;
-function startRace(){if(state==='idle'){if(coins<1){coins=50;cS=50}
-  stake=Math.min(stake,coins);state='count';stT=0;coins-=stake;cdLast=-1;sfx.coin()}}
+function startRace(){
+  if(state!=='idle'||scr>0)return;
+  if(!canStart()){hintT=1.2;sfx.blip(180);return}
+  state='count';stT=0;cdLast=-1;sfx.coin();playRoundMusic();
+}
 
 /* ---------- board geometry ---------- */
-const colx=[82,146,210,274,338,402],rowY=r=>PT+62+r*36;
-const cellOf=(r,c)=>({x:colx[c]-30,y:rowY(r),w:60,h:32});
+const colx=[82,146,210,274,338,402],rowY=r=>PT+60+r*32;
+const cellOf=(r,c)=>({x:colx[c]-30,y:rowY(r),w:60,h:28});
 function cellKey(r,c){return pk(r+1,c+1)} // row = 1st place, column = 2nd place
 function oddsFmt(o){return String(o)}
 let shown={};function scrambleOdds(){shown={};for(const k in odds)shown[k]=pick([3,4,5,6,8,10,20,30,60,80,100,125,175,250,500,999])}
 
+const BTN={coin:{x:12,y:PT+306,w:150,h:34},start:{x:172,y:PT+306,w:150,h:34},clear:{x:332,y:PT+306,w:106,h:34}};
+const inBtn=(b,x,y)=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h;
+function button(b,label,on,cTop,cBot,pulse,t){
+  bevel(b.x,b.y,b.w,b.h,on?cTop:'#2a2f4a',on?cBot:'#151830',on?'#ffffffb0':'#3a3f5a','#00000090');
+  if(on&&pulse&&Math.floor(t*3)%2===0){R(b.x-2,b.y-2,b.w+4,2,'#ffd020');R(b.x-2,b.y+b.h,b.w+4,2,'#ffd020');R(b.x-2,b.y-2,2,b.h+4,'#ffd020');R(b.x+b.w,b.y-2,2,b.h+4,'#ffd020')}
+  T(label,b.x+((b.w-TW(label,2,12))>>1),b.y+((b.h-14)>>1),on?'#fff':'#6a6f8a',2,2,12,on);
+}
 function panel(t){
+  const idle=state==='idle'&&scr===0;
   vg(0,PT,W,H-PT,'#0a1038','#04061a');
   for(let x=0;x<W;x+=16)R(x,PT,1,H-PT,'rgba(80,120,255,.07)');
   for(let y=PT;y<H;y+=16)R(0,y,W,1,'rgba(80,120,255,.07)');
@@ -217,7 +232,7 @@ function panel(t){
   T('1ST',10,PT+33,['#fff890','#f8b818'],1,1,6);T('2ND>',10,PT+43,['#80f0ff','#20b0e0'],1,1,6);
   for(let c=0;c<6;c++)chip(c+1,colx[c]-15,PT+32,30,24,2);
   for(let r=0;r<6;r++){
-    chip(r+1,12,rowY(r)+3,30,26,2);
+    chip(r+1,12,rowY(r)+1,30,26,2);
     for(let c=0;c<6;c++){
       const b=cellOf(r,c);
       if(r===c){R(b.x,b.y,b.w,b.h,'rgba(0,0,20,.55)');continue}
@@ -228,40 +243,51 @@ function panel(t){
       else if(sel&&(Math.floor(t*3)%2===0||state!=='idle')){R(b.x-1,b.y-1,b.w+2,2,'#ffd020');R(b.x-1,b.y+b.h-1,b.w+2,2,'#ffd020');R(b.x-1,b.y-1,2,b.h+2,'#ffd020');R(b.x+b.w-1,b.y-1,2,b.h+2,'#ffd020')}
       const o=scr>0?shown[k]:odds[k];const s=oddsFmt(o);
       const col=o<=10?['#fffab0','#ffc820']:o>=100?['#ffd0ff','#f060f0']:['#ffffff','#a8c4ff'];
-      T(s,b.x+b.w-4-TW(s,2,12),b.y+9,col,2,2,12,true);
+      T(s,b.x+b.w-4-TW(s,2,12),b.y+7,col,2,2,12,true);
       T(scr>0?pick([1,2,3,4,5,6,7,8,9]):rank[k],b.x+3,b.y+3,'#ff4848',1,1,6);
     }
   }
   // bet box
-  const by=PT+286;
+  const by=PT+256,ready=bet&&scr===0;
   bevel(12,by,426,44,'#101c70','#060c38','#5a78f0','#10187c');
-  T('BET '+bet,24,by+6,['#fff890','#f8b818'],2,2,12,true);
+  T('BET '+(bet||'--'),24,by+6,bet?['#fff890','#f8b818']:'#6a7ab0',2,2,12,true);
   T('STAKE '+stake,190,by+6,['#80f0ff','#20b0e0'],2,2,12,true);
-  if(state==='idle'&&Math.floor(t*2)%2===0)T('<>',292,by+6,'#80f0ff',2,2,12);
-  T('ODDS '+(scr>0?'---':odds[bet]),24,by+25,'#fff',2,2,12,true);
-  T('PAYS '+(scr>0?'---':odds[bet]*stake),190,by+25,['#9affb0','#10b030'],2,2,12,true);
+  T('ODDS '+(ready?odds[bet]:'---'),24,by+25,'#fff',2,2,12,true);
+  T('PAYS '+(ready&&stake?odds[bet]*stake:'---'),190,by+25,['#9affb0','#10b030'],2,2,12,true);
+  // buttons: 1) pick bet  2) insert coin  3) start
+  button(BTN.coin,'INSERT COIN',idle&&coins>0&&stake<MAXSTAKE,'#f0b010','#a06800',idle&&bet&&stake<1,t);
+  button(BTN.start,'START',canStart(),'#20c040','#0a6020',true,t);
+  button(BTN.clear,'CLEAR',idle&&stake>0,'#d03030','#801010',false,t);
   // results
-  const ry=PT+340;
+  const ry=PT+348;
   T('LAST 5R',20,ry,['#fff','#c0d0ff'],2,2,12,true);T('RESULTS',112,ry,['#ff80ff','#e020e0'],2,2,12,true);
   R(14,ry+18,422,2,'#20e0e0');
   for(let i=0;i<5;i++){
-    const y=ry+26+i*24,[k,o]=results[i];const a=+k[0],b=+k[2];
+    const y=ry+24+i*22,[k,o]=results[i];const a=+k[0],b=+k[2];
     const hit=(state==='finish'&&i===0&&lastWin>0)&&Math.floor(t*4)%2;
-    if(hit)R(14,y-3,422,24,'rgba(40,255,80,.28)');
+    if(hit)R(14,y-2,422,22,'rgba(40,255,80,.28)');
     T('1ST',24,y+2,['#fff890','#f8b818'],1,1,6);chip(a,50,y,22,18,1);
     T('2ND',86,y+2,['#80f0ff','#20b0e0'],1,1,6);chip(b,112,y,22,18,1);
     const s=String(o);T(s,428-TW(s,2,12),y+2,['#fff890','#f8b818'],2,2,12);
   }
   // footer
-  const ft='© 2000 FOR AMUSEMENT ONLY';T(ft,(W-TW(ft,2,12))/2|0,PT+498,'#fff',2,2,12);
-  R(0,PT+522,W,3,'#d81818');R(0,PT+525,W,2,'#2040e0');
-  const y1=PT+538,y2=PT+558;
+  const ft='© 2000 FOR AMUSEMENT ONLY';T(ft,(W-TW(ft,2,12))/2|0,PT+486,'#fff',2,2,12);
+  R(0,PT+508,W,3,'#d81818');R(0,PT+511,W,2,'#2040e0');
+  const y1=PT+522,y2=PT+542;
   T('WON',24,y1,['#ff80ff','#e020e0'],2,2,12,true);T(Math.round(wS),24,y2,['#fff890','#f8b818'],2,2,12,true);
-  const blink=state!=='idle'||Math.floor(t*1.6)%2===0;
-  const l1=state==='idle'?'PRESS START':state==='count'?'GET READY':state==='race'?'RACING...':'RESULT';
-  const l2=state==='idle'?'FOR NEW RACE':state==='finish'?(lastWin>0?'YOU WIN!':'NO LUCK'):'GOOD LUCK';
-  if(blink){T(l1,(W-TW(l1,2,14))/2|0,y1,'#fff',2,2,14,true);
-    T(l2,(W-TW(l2,2,14))/2|0,y2,state==='finish'&&lastWin>0?'#58ff78':['#fff890','#f8b818'],2,2,14,true)}
+  let l1,l2,c1='#fff';
+  if(state==='idle'){
+    if(scr>0){l1='NEW ODDS';l2='PLEASE WAIT'}
+    else if(!bet){l1='PICK 1ST-2ND';l2='TAP A CELL'}
+    else if(stake<1){l1='INSERT COIN';l2='THEN PRESS START'}
+    else{l1='PRESS START';l2='GOOD LUCK'}
+    if(hintT>0&&Math.floor(t*8)%2===0)c1='#ff5050';
+  }else{
+    l1=state==='count'?'GET READY':state==='race'?'RACING...':'RESULT';
+    l2=state==='finish'?(lastWin>0?'YOU WIN!':'NO LUCK'):'GOOD LUCK';
+  }
+  T(l1,(W-TW(l1,2,14))/2|0,y1,c1,2,2,14,true);
+  T(l2,(W-TW(l2,2,14))/2|0,y2,state==='finish'&&lastWin>0?'#58ff78':['#fff890','#f8b818'],2,2,14,true);
   T('COINS',380,y1,['#ff80ff','#e020e0'],2,2,12,true);T(Math.round(cS),380,y2,'#fff',2,2,12,true);
 }
 
@@ -277,15 +303,15 @@ function toFinish(){
   lastWin=key===bet?odds[bet]*stake:0;
   if(lastWin){coins+=lastWin;won+=lastWin}
   results.unshift([key,odds[key]]);results.pop();
-  state='finish';stT=0;sfx.finish(lastWin>0);
+  state='finish';stT=0;sfx.finish(lastWin>0);stopRoundMusic();
 }
 function toIdle(){
   raceNo++;newField();setupRunners();scrambleOdds();scr=26;flash=1;
-  state='idle';stT=0;lastWin=0;winKey='';allFinAt=-1;
+  stake=0;if(coins<1){coins=50}
+  state='idle';stT=0;lastWin=0;winKey='';allFinAt=-1;kbFirst=null;
 }
 function step(dt){
-  stT+=dt;
-  if(state==='idle'&&stT>4.2)startRace();
+  stT+=dt;if(hintT>0)hintT-=dt;
   if(state==='count'){const n=Math.floor(stT);if(n!==cdLast&&n<3){cdLast=n;sfx.tick()}}
   if(state==='count'&&stT>3.1){state='race';stT=0;trace=0;allFinAt=-1;sfx.go()}
   if(state==='race'){
@@ -312,7 +338,11 @@ function step(dt){
 let AC=null,master=null,musicG=null,crowdG=null,noiseBuf=null,muted=false,nextT=0,mStep=0,cdLast=-1;
 // Background music: MP3 file (loops). The chiptune sequencer below is the fallback if the file can't play.
 const bgm=new Audio('audio/racing-william-tell-overture.mp3');bgm.loop=true;bgm.volume=.7;bgm.preload='auto';
-let bgmOk=false;bgm.addEventListener('playing',()=>{bgmOk=true});bgm.addEventListener('error',()=>{bgmOk=false});
+let bgmBad=false;bgm.addEventListener('error',()=>{bgmBad=true});
+// Music belongs to the race round: starts from 0 when the round starts, fades out at the result, restarts next round.
+function playRoundMusic(){bgmFade=0;bgm.volume=.7;bgm.muted=muted;try{bgm.currentTime=0}catch(e){}
+  bgm.play().catch(()=>{bgmBad=true});if(AC){nextT=AC.currentTime+.1;mStep=0}}
+function stopRoundMusic(){bgmFade=1}
 const mf=m=>440*Math.pow(2,(m-69)/12);
 function initAudio(){
   if(AC){if(AC.state==='suspended')AC.resume();return}
@@ -348,7 +378,7 @@ function sched(){
   if(nextT<AC.currentTime)nextT=AC.currentTime+.05;
   const bpm=state==='race'?146:state==='count'?120:112,sd=60/bpm/2;
   while(nextT<AC.currentTime+.15){
-    if(bgmOk){nextT+=sd;mStep++;continue}
+    if(!bgmBad||(state!=='count'&&state!=='race')){nextT+=sd;mStep++;continue}
     const s=mStep%32,t=nextT,bar=Math.floor(s/8);
     const n=LEAD[s];if(n)tone(mf(n),t,sd*1.7,'square',.045,musicG);
     if(s%2===0)tone(mf(BASS[bar]+(s%4===2?12:0)),t,sd*1.8,'triangle',.16,musicG);
@@ -368,22 +398,30 @@ const sfx={
     else{[392,370,349,330].forEach((f,i)=>tone(f,t+.15+i*.2,.22,'sawtooth',.07,null,f*.94))}}
 };
 
-function startGame(){state='idle';stT=0;sfx.coin();bgm.muted=muted;bgm.play().catch(()=>{bgmOk=false})}
+function startGame(){state='idle';stT=0;sfx.coin();bgm.muted=muted}
 /* ---------- input ---------- */
-addEventListener('keydown',e=>{initAudio();if(state==='splash'){e.preventDefault();startGame();return}if(e.code==='KeyM')toggleMute();if(e.code==='Space'||e.code==='Enter'){e.preventDefault();startRace()}
-  if(e.code==='ArrowUp'||e.code==='ArrowRight'){e.preventDefault();cycleStake(1)}
-  if(e.code==='ArrowDown'||e.code==='ArrowLeft'){e.preventDefault();cycleStake(-1)}});
+addEventListener('keydown',e=>{
+  initAudio();
+  if(state==='splash'){e.preventDefault();startGame();return}
+  if(e.code==='KeyM')toggleMute();
+  if(e.code==='KeyC')insertCoin();
+  if(e.code==='KeyX'||e.code==='Backspace')clearStake();
+  if(e.code==='Space'||e.code==='Enter'){e.preventDefault();startRace()}
+  const d=/^(Digit|Numpad)([1-6])$/.exec(e.code);
+  if(d&&state==='idle'&&scr===0){const n=+d[2];
+    if(kbFirst==null){kbFirst=n;sfx.blip(520)}else{if(n!==kbFirst){bet=pk(kbFirst,n);sfx.blip(660)}kbFirst=null}}
+});
 cv.addEventListener('pointerdown',e=>{
   const rc=cv.getBoundingClientRect(),x=(e.clientX-rc.left)*W/rc.width,y=(e.clientY-rc.top)*H/rc.height;
   initAudio();
   if(state==='splash'){startGame();return}
   if(x>=8&&x<=150&&y>=32&&y<=50){toggleMute();return}
-  if(state==='idle'){
-    if(x>=180&&x<=430&&y>=PT+286&&y<=PT+330){cycleStake(1);return}
-    for(let r=0;r<6;r++)for(let c=0;c<6;c++){if(r===c)continue;const b=cellOf(r,c);
-      if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){bet=cellKey(r,c);sfx.blip(660);return}}
-  }
-  startRace();
+  if(state!=='idle'||scr>0)return;
+  if(inBtn(BTN.coin,x,y)){insertCoin();return}
+  if(inBtn(BTN.start,x,y)){startRace();return}
+  if(inBtn(BTN.clear,x,y)){clearStake();return}
+  for(let r=0;r<6;r++)for(let c=0;c<6;c++){if(r===c)continue;const b=cellOf(r,c);
+    if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){bet=cellKey(r,c);sfx.blip(660);return}}
 });
 
 /* ---------- draw ---------- */
@@ -402,6 +440,14 @@ function hud(t){
     const od=state==='finish'?finOrder:standings();
     g.fillStyle='rgba(0,0,0,.55)';g.fillRect(W-222,6,214,24);
     od.forEach((i,k)=>chip(i+1,W-218+k*35,9,30,18,1));
+  }
+  // race progress bar (leader)
+  if(state==='race'||state==='finish'){
+    const lead=Math.min(1,Math.max(...runners.map(r=>r.prog))/RACE_LEN);
+    g.fillStyle='rgba(0,0,0,.55)';g.fillRect(8,52,W-16,10);
+    R(10,54,Math.round((W-20)*lead),6,lead>0.85?'#ffcc20':'#20e0e0');
+    for(let k=1;k<4;k++)R(10+Math.round((W-20)*k/4),53,1,8,'#fff');
+    R(W-12,52,3,10,'#fff');
   }
   // big centre text
   const big=(s,col,sy=8)=>{const w=TW(s,sy,sy*7);T(s,(W-w)/2|0,56,col,sy,sy,sy*7,true)};
@@ -446,6 +492,7 @@ function frame(ms){
     if(flash>0)flash=Math.max(0,flash-0.1);
   }
   if(AC&&crowdG)crowdG.gain.setTargetAtTime(muted?0:(state==='race'?.09:state==='finish'?(lastWin?.14:.07):.03),AC.currentTime,.25);
+  if(bgmFade){bgm.volume=Math.max(0,bgm.volume-dt*.6);if(bgm.volume<=.02){bgm.pause();try{bgm.currentTime=0}catch(e){}bgm.volume=.7;bgmFade=0}}
   scene(cam,t);
   drawRunners(t);
   hud(t);
