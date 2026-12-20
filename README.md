@@ -38,6 +38,12 @@ Everything lives in `index.html`:
 | Odds board | `panel()` |
 | Chiptune music and effects | the "sound" section (`sched()`, `sfx`) |
 
+## Audio
+
+Background music is `audio/racing-william-tell-overture.mp3` (loops). Sound effects are synthesised with the Web Audio API, and a built-in chiptune loop is used as a fallback if the MP3 cannot play.
+
+> The MP3 is a third-party recording that is **not** covered by the MIT licence below. Rossini's composition is in the public domain, but the recording may carry its own rights. Replace it with your own or a freely licensed track before reusing this project.
+
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT for the code, see [LICENSE](LICENSE). The audio file is excluded, see above.

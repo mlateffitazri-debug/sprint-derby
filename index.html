@@ -310,6 +310,9 @@ function step(dt){
 
 /* ---------- sound (Web Audio chiptune, no files) ---------- */
 let AC=null,master=null,musicG=null,crowdG=null,noiseBuf=null,muted=false,nextT=0,mStep=0,cdLast=-1;
+// Background music: MP3 file (loops). The chiptune sequencer below is the fallback if the file can't play.
+const bgm=new Audio('audio/racing-william-tell-overture.mp3');bgm.loop=true;bgm.volume=.7;bgm.preload='auto';
+let bgmOk=false;bgm.addEventListener('playing',()=>{bgmOk=true});bgm.addEventListener('error',()=>{bgmOk=false});
 const mf=m=>440*Math.pow(2,(m-69)/12);
 function initAudio(){
   if(AC){if(AC.state==='suspended')AC.resume();return}
@@ -324,7 +327,7 @@ function initAudio(){
   cs.connect(bp);bp.connect(crowdG);cs.start();
   nextT=AC.currentTime+.15;mStep=0;setInterval(sched,25);
 }
-function toggleMute(){muted=!muted;if(AC)master.gain.setTargetAtTime(muted?0:.8,AC.currentTime,.05)}
+function toggleMute(){muted=!muted;bgm.muted=muted;if(AC)master.gain.setTargetAtTime(muted?0:.8,AC.currentTime,.05)}
 function tone(f,t,dur,type,vol,dest,slide){
   const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
   if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+dur);
@@ -345,6 +348,7 @@ function sched(){
   if(nextT<AC.currentTime)nextT=AC.currentTime+.05;
   const bpm=state==='race'?146:state==='count'?120:112,sd=60/bpm/2;
   while(nextT<AC.currentTime+.15){
+    if(bgmOk){nextT+=sd;mStep++;continue}
     const s=mStep%32,t=nextT,bar=Math.floor(s/8);
     const n=LEAD[s];if(n)tone(mf(n),t,sd*1.7,'square',.045,musicG);
     if(s%2===0)tone(mf(BASS[bar]+(s%4===2?12:0)),t,sd*1.8,'triangle',.16,musicG);
@@ -364,7 +368,7 @@ const sfx={
     else{[392,370,349,330].forEach((f,i)=>tone(f,t+.15+i*.2,.22,'sawtooth',.07,null,f*.94))}}
 };
 
-function startGame(){state='idle';stT=0;sfx.coin()}
+function startGame(){state='idle';stT=0;sfx.coin();bgm.muted=muted;bgm.play().catch(()=>{bgmOk=false})}
 /* ---------- input ---------- */
 addEventListener('keydown',e=>{initAudio();if(state==='splash'){e.preventDefault();startGame();return}if(e.code==='KeyM')toggleMute();if(e.code==='Space'||e.code==='Enter'){e.preventDefault();startRace()}
   if(e.code==='ArrowUp'||e.code==='ArrowRight'){e.preventDefault();cycleStake(1)}
